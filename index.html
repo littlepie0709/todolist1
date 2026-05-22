@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NookPhone 万年摇钱树庄园 🍃</title>
+    <style>
+        :root {
+            --ac-bg: #f4f1ea;
+            --ac-card: #fbfaf7;
+            --ac-text: #706356;
+            --ac-text-light: #b0a69a;
+            --ac-green: #97ad94;
+            --ac-green-dark: #7d947a;
+            --ac-border: #e6e1d5;
+            --ac-bells: #d4a373;
+            --prio-high: #cd9a95;
+            --prio-med: #97ad94;
+            --prio-low: #b3c2cb;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body {
+            background-color: var(--ac-bg);
+            background-image: radial-gradient(var(--ac-border) 12%, transparent 13%), radial-gradient(var(--ac-border) 12%, transparent 13%);
+            background-size: 28px 28px; background-position: 0 0, 14px 14px;
+            color: var(--ac-text); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* 粒子引擎全屏幻影画布 */
+        #particle-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 9999;
+        }
+
+        .app-container {
+            display: flex; gap: 24px; width: 100%; max-width: 960px;
+            align-items: stretch; flex-wrap: wrap; position: relative; z-index: 10;
+        }
+
+        .panel {
+            background-color: var(--ac-card);
+            border: 4px solid var(--ac-border);
+            border-radius: 28px;
+            box-shadow: 0 8px 0 #e0dacd, 0 15px 30px rgba(0,0,0,0.03);
+            padding: 22px; position: relative;
+        }
+
+        .left-todo-manager { flex: 1.2; min-width: 320px; }
+        .right-tree-garden { flex: 0.8; min-width: 300px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+
+        .bells-wallet {
+            width: 100%; background-color: #f3ede0; border-radius: 16px; padding: 12px 15px;
+            border: 2px solid #e5ded0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+        }
+        .wallet-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+        .bells-counter { font-size: 18px; font-weight: 900; color: var(--ac-bells); text-shadow: 1px 1px 0 #fff; }
+
+        .app-nav {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 16px;
+            background: #ede7d7; padding: 4px; border-radius: 12px;
+        }
+        .nav-item {
+            background: transparent; border: none; padding: 6px 2px; border-radius: 8px;
+            cursor: pointer; font-size: 11px; font-weight: 700; color: var(--ac-text-light);
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+        }
+        .nav-item.active { background-color: var(--ac-card); color: var(--ac-text); }
+
+        .page { display: none; }
+        .page.active { display: block; }
+
+        .search-box { width: 100%; background-color: #faf9f5; border: 2px solid var(--ac-border); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: var(--ac-text); outline: none; margin-bottom: 12px; }
+        .form-box { background-color: #ede7d7; border: 2px dashed #cfc5af; border-radius: 14px; padding: 10px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+        .main-input { width: 100%; background: #fff; border: 2px solid #dfd7c2; border-radius: 8px; padding: 6px 10px; font-size: 13px; outline: none; font-weight: 600; color: var(--ac-text); }
+        .meta-row { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+        select, input[type="date"] { background-color: #fff; border: 2px solid #dfd7c2; color: var(--ac-text); padding: 4px 6px; border-radius: 8px; outline: none; }
+        .add-btn { background-color: var(--ac-green); color: white; border: none; border-radius: 8px; padding: 5px 12px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 0 var(--ac-green-dark); margin-left: auto; }
+        .add-btn:active { transform: translateY(3px); box-shadow: 0 0 0; }
+
+        .todo-list { list-style: none; display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+        .todo-list::-webkit-scrollbar { width: 4px; }
+        .todo-list::-webkit-scrollbar-thumb { background-color: var(--ac-border); }
+
+        .todo-item { background-color: #faf9f5; border: 2px solid var(--ac-border); border-radius: 12px; padding: 10px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 0 var(--ac-border); }
+        .todo-item.completed { background-color: #ebe7dc; border-color: #dbd5c5; box-shadow: 0 0 0; transform: translateY(2px); }
+        .todo-left { display: flex; align-items: center; gap: 10px; width: 85%; }
+        .checkbox { width: 18px; height: 18px; border: 2px solid #ccc4ae; border-radius: 50%; cursor: pointer; background: #fff; position: relative; flex-shrink: 0; }
+        .completed .checkbox { background-color: var(--ac-green); border-color: var(--ac-green-dark); }
+        .completed .checkbox::after { content: '✓'; color: white; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; }
+        .todo-text { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .completed .todo-text { color: var(--ac-text-light); text-decoration: line-through; }
+        
+        .tag-group { display: flex; gap: 4px; margin-top: 2px; }
+        .prio-tag { font-size: 9px; padding: 1px 4px; border-radius: 4px; color: white; font-weight: bold; }
+        .prio-tag.high { background-color: var(--prio-high); }
+        .prio-tag.med { background-color: var(--prio-med); }
+        .prio-tag.low { background-color: var(--prio-low); }
+        .date-tag { font-size: 9px; color: var(--ac-text-light); background: #f0ede4; padding: 1px 4px; border-radius: 4px; }
+
+        .del-btn { background: none; border: none; color: #cc9f91; font-size: 16px; cursor: pointer; }
+
+        /* 右侧：摇钱树区 */
+        .tree-stage-title { font-size: 15px; font-weight: 800; color: var(--ac-text); margin-bottom: 5px; }
+        .tree-stage-desc { font-size: 12px; color: var(--ac-text-light); margin-bottom: 15px; }
+        .canvas-container { position: relative; width: 220px; height: 220px; background-color: #f5f0e6; border-radius: 50%; border: 4px solid #eae2d1; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #tree-canvas { width: 220px; height: 220px; }
+
+        .harvest-btn {
+            margin-top: 15px; background-color: #d4a373; color: white; border: none; padding: 10px 24px;
+            font-size: 13px; font-weight: bold; border-radius: 12px; cursor: not-allowed; opacity: 0.4;
+            box-shadow: 0 4px 0 #b58253; transition: all 0.2s;
+        }
+        .harvest-btn.ready { cursor: pointer; opacity: 1; }
+        .harvest-btn.ready:active { transform: translateY(4px); box-shadow: 0 0 0; }
+
+        .stat-footer { font-size: 11px; color: var(--ac-text-light); font-weight: 700; margin-top: 10px; }
+
+        /* 日历控制器 */
+        .calendar-ctrl { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; background: #ede7d7; padding: 6px 12px; border-radius: 10px; }
+        .cal-btn { background: none; border: none; font-weight: bold; font-size: 14px; cursor: pointer; color: var(--ac-text); padding: 0 6px; }
+        .cal-title { font-size: 13px; font-weight: 800; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 11px; }
+        .cal-head { font-weight: bold; color: var(--ac-text-light); padding: 2px 0; }
+        .cal-day { background: #faf9f5; border: 1px solid var(--ac-border); border-radius: 6px; min-height: 36px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; }
+        .cal-day.empty { background: transparent; border: none; cursor: default; }
+        .cal-day.has-task::after { content: ''; width: 4px; height: 4px; background: var(--ac-green); border-radius: 50%; margin-top: 2px; }
+        .cal-day.selected { border: 2px solid var(--ac-green-dark); background: #f0f5ee; }
+        
+        .cal-indicator { display: none; justify-content: space-between; background: #e6e1d5; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+    <!-- 顶层粒子渲染幕布 -->
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="app-container">
+        
+        <!-- 左面板 -->
+        <div class="panel left-todo-manager">
+            <div class="bells-wallet">
+                <div class="wallet-title">💰 你的专属储蓄账户</div>
+                <div class="bells-counter"><span id="bells-display">0</span> BELLS</div>
+            </div>
+
+            <nav class="app-nav">
+                <div class="nav-item active" id="btn-today" onclick="setTab('today')">🍃 今日任务</div>
+                <div class="nav-item" id="btn-comp" onclick="setTab('comp')">✓ 已完成</div>
+                <div class="nav-item" id="btn-trash" onclick="setTab('trash')">🗑️ 回收站</div>
+                <div class="nav-item" id="btn-cal" onclick="setTab('cal')">📆 智能日历</div>
+            </nav>
+
+            <!-- 选项卡 1 -->
+            <div id="tab-today" class="page active">
+                <input type="text" id="search-input" class="search-box" placeholder="🔍 输入关键字过滤计划..." oninput="render()">
+                <div class="form-box">
+                    <input type="text" id="todo-input" class="main-input" placeholder="安排下一项计划..." maxlength="40">
+                    <div class="meta-row">
+                        <select id="priority-select">
+                            <option value="2">🍃 常规打卡 (中)</option>
+                            <option value="3">❗ 重点紧急 (高)</option>
+                            <option value="1">✨ 闲暇随手 (低)</option>
+                        </select>
+                        <input type="date" id="date-input">
+                        <button class="add-btn" onclick="addTodo()">添加</button>
+                    </div>
+                </div>
+                <ul class="todo-list" id="list-today"></ul>
+            </div>
+
+            <!-- 选项卡 2 -->
+            <div id="tab-comp" class="page">
+                <ul class="todo-list" id="list-comp"></ul>
+            </div>
+
+            <!-- 选项卡 3 -->
+            <div id="tab-trash" class="page">
+                <ul class="todo-list" id="list-trash"></ul>
+            </div>
+
+            <!-- 选项卡 4：万年历 -->
+            <div id="tab-cal" class="page">
+                <div class="calendar-ctrl">
+                    <button class="cal-btn" onclick="adjustMonth(-1)">◀</button>
+                    <div class="cal-title" id="cal-month-title">2026 年 05 月</div>
+                    <button class="cal-btn" onclick="adjustMonth(1)">▶</button>
+                </div>
+                <div class="calendar-grid" id="cal-grid"></div>
+                <div class="cal-indicator" id="cal-indicator-box">
+                    <span id="cal-indicator-text"></span>
+                    <span style="color:var(--prio-high); cursor:pointer;" onclick="clearCalFilter()">清除 ×</span>
+                </div>
+                <ul class="todo-list" id="list-cal" style="margin-top:10px; max-height:120px;"></ul>
+            </div>
+        </div>
+
+        <!-- 右面板 -->
+        <div class="panel right-tree-garden">
+            <div>
+                <div class="tree-stage-title" id="tree-title">加载中...</div>
+                <div class="tree-stage-desc" id="tree-desc">做任务攒铃钱，浇灌树苗吧</div>
+            </div>
+            <div class="canvas-container">
+                <canvas id="tree-canvas" width="220" height="220"></canvas>
+            </div>
+            <div>
+                <button class="harvest-btn" id="harvest-btn" onclick="harvestMoneyTree()">培育中...</button>
+                <div class="stat-footer">
+                    已成功收获摇钱树: <span id="harvest-count">0</span> 次 🌳
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 状态系统 ---
+        let todos = JSON.parse(localStorage.getItem('ac_tree_todos')) || [
+            { id: 1, text: "敲碎石头寻找每日金矿石 🪨", priority: "3", date: "2026-05-22", completed: false, deleted: false },
+            { id: 2, text: "在大头菜交易市场观察价格 🧅", priority: "2", date: "2026-06-02", completed: false, deleted: false }
+        ];
+        let totalBells = parseInt(localStorage.getItem('ac_tree_bells')) || 0;
+        let harvestCount = parseInt(localStorage.getItem('ac_tree_harvest_total')) || 0;
+        
+        let activeTab = 'today';
+        let selectedCalDate = '';
+        let calContextDate = new Date(); 
+
+        // --- 2D 粒子物理引擎配置 ---
+        const pCanvas = document.getElementById('particle-canvas');
+        const pCtx = pCanvas.getContext('2d');
+        let particles = [];
+        
+        // 5种动森Morandi配色（嫩绿、深绿、黄金、柔粉、蔚蓝）
+        const LEAF_COLORS = ['#97ad94', '#6b8268', '#d4a373', '#cd9a95', '#b3c2cb'];
+
+        function resizeParticleCanvas() {
+            pCanvas.width = window.innerWidth;
+            pCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeParticleCanvas);
+        resizeParticleCanvas();
+
+        // 核心：发射粒子群算法
+        function spawnLeafParticles(startX, startY) {
+            const count = 28; // 每次爆散产生 28 片精致小树叶
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2; // 360度全方位散开
+                const speed = 3 + Math.random() * 7;      // 随机初始爆发力
+                particles.push({
+                    x: startX,
+                    y: startY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,     // 初始带一点轻微向上的冲力
+                    color: LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)],
+                    size: 6 + Math.random() * 8,          // 树叶缩放尺寸
+                    rotation: Math.random() * Math.PI,    // 随机初始旋转角度
+                    rotSpeed: (Math.random() - 0.5) * 0.2, // 随机空中自旋速率
+                    alpha: 1,                             // 不透明度
+                    decay: 0.015 + Math.random() * 0.01   // 随机生命淡出速度
+                });
+            }
+        }
+
+        // 粒子物理运动帧重绘循环
+        function updateParticles() {
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                
+                // 物理状态更新
+                p.vx *= 0.96;         // 空气阻力磨损速度
+                p.vy += 0.22;         // 重力加速度下拉
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.rotSpeed;
+                p.alpha -= p.decay;   // 缓慢死亡淡出
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                // 在全屏幻影 Canvas 上精准绘制“动森树叶拓扑图形”
+                pCtx.save();
+                pCtx.translate(p.x, p.y);
+                pCtx.rotate(p.rotation);
+                pCtx.fillStyle = p.color;
+                pCtx.globalAlpha = p.alpha;
+                
+                // 贝塞尔曲线描绘经典叶子结构
+                pCtx.beginPath();
+                pCtx.moveTo(0, -p.size);
+                pCtx.quadraticCurveTo(p.size * 0.6, -p.size * 0.5, p.size * 0.2, p.size); // 右半叶廓
+                pCtx.quadraticCurveTo(-p.size * 0.8, p.size * 0.2, 0, -p.size);           // 左半叶廓与缺口特征
+                pCtx.fill();
+                pCtx.restore();
+            }
+            requestAnimationFrame(updateParticles);
+        }
+        // 启动粒子物理主循环线程
+        requestAnimationFrame(updateParticles);
+
+
+        function save() {
+            localStorage.setItem('ac_tree_todos', JSON.stringify(todos));
+            localStorage.setItem('ac_tree_bells', totalBells);
+            localStorage.setItem('ac_tree_harvest_total', harvestCount);
+            document.getElementById('bells-display').textContent = totalBells;
+            document.getElementById('harvest-count').textContent = harvestCount;
+            drawTree();
+        }
+
+        function setTab(tab) {
+            activeTab = tab;
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            document.getElementById(`btn-${tab}`).classList.add('active');
+            if(tab === 'cal') renderCalendarStructure();
+            render();
+        }
+
+        // --- 任务核心操作 ---
+        function addTodo() {
+            const txt = document.getElementById('todo-input').value.trim();
+            if(!txt) return;
+            todos.push({
+                id: Date.now(), text: txt,
+                priority: document.getElementById('priority-select').value,
+                date: document.getElementById('date-input').value,
+                completed: false, deleted: false
+            });
+            document.getElementById('todo-input').value = '';
+            document.getElementById('date-input').value = '';
+            save(); render();
+            if(activeTab === 'cal') renderCalendarStructure();
+        }
+
+        // 修改处的关键节点：捕获点击事件坐标触发粒子引擎
+        window.toggleTodo = function(id, event) {
+            todos = todos.map(t => {
+                if(t.id === id) {
+                    const next = !t.completed;
+                    if(next) {
+                        totalBells += 200;
+                        // 只要是从前端打勾，触发粒子大爆散！
+                        if(event && event.pageX) {
+                            spawnLeafParticles(event.pageX, event.pageY);
+                        }
+                    } else {
+                        totalBells = Math.max(0, totalBells - 200);
+                    }
+                    return { ...t, completed: next };
+                }
+                return t;
+            });
+            save(); render();
+            if(activeTab === 'cal') renderCalendarStructure();
+        };
+
+        window.softDelete = function(id) {
+            todos = todos.map(t => t.id === id ? { ...t, deleted: true } : t);
+            save(); render();
+            if(activeTab === 'cal') renderCalendarStructure();
+        };
+
+        window.restoreTodo = function(id) {
+            todos = todos.map(t => t.id === id ? { ...t, deleted: false } : t);
+            save(); render();
+            if(activeTab === 'cal') renderCalendarStructure();
+        };
+
+        window.hardDelete = function(id) {
+            todos = todos.filter(t => t.id !== id);
+            save(); render();
+        };
+
+        // --- 渲染渲染 ---
+        function render() {
+            const search = document.getElementById('search-input').value.toLowerCase();
+            
+            const todayList = document.getElementById('list-today');
+            const compList = document.getElementById('list-comp');
+            const trashList = document.getElementById('list-trash');
+            const calSubList = document.getElementById('list-cal');
+
+            let activeTasks = todos.filter(t => !t.completed && !t.deleted && t.text.toLowerCase().includes(search));
+            let doneTasks = todos.filter(t => t.completed && !t.deleted);
+            let trashTasks = todos.filter(t => t.deleted);
+
+            buildListDOM(todayList, activeTasks, 'today');
+            buildListDOM(compList, doneTasks, 'comp');
+            buildListDOM(trashList, trashTasks, 'trash');
+
+            if(activeTab === 'cal') {
+                const indBox = document.getElementById('cal-indicator-box');
+                if(selectedCalDate) {
+                    let calTasks = todos.filter(t => !t.deleted && t.date === selectedCalDate);
+                    buildListDOM(calSubList, calTasks, 'cal-sub');
+                    document.getElementById('cal-indicator-text').textContent = `🎯 正在查看 ${selectedCalDate}`;
+                    indBox.style.display = 'flex';
+                } else {
+                    buildListDOM(calSubList, [], 'cal-sub');
+                    indBox.style.none = 'none';
+                    indBox.style.display = 'none';
+                }
+            }
+        }
+
+        function buildListDOM(container, data, mode) {
+            container.innerHTML = '';
+            if(!data.length) {
+                container.innerHTML = `<div style="text-align:center; padding:25px; font-size:12px; color:var(--ac-text-light);">🍃 暂无相关的规划指令</div>`;
+                return;
+            }
+            data.forEach(t => {
+                const li = document.createElement('li');
+                li.className = `todo-item ${t.completed ? 'completed' : ''}`;
+                
+                let pTxt = '中', pClass = 'med';
+                if(t.priority=='3') { pTxt='高'; pClass='high'; }
+                if(t.priority=='1') { pTxt='低'; pClass='low'; }
+
+                let action = `<button class="del-btn" onclick="softDelete(${t.id})">🗑️</button>`;
+                if(mode === 'trash') {
+                    action = `<div>
+                        <button class="del-btn" style="color:var(--ac-green);" onclick="restoreTodo(${t.id})">还原</button>
+                        <button class="del-btn" style="margin-left:8px;" onclick="hardDelete(${t.id})">销毁</button>
+                    </div>`;
+                }
+
+                // 核心改动：把 event 传入 toggleTodo(id, event)
+                li.innerHTML = `
+                    <div class="todo-left">
+                        <div class="checkbox" onclick="toggleTodo(${t.id}, event)"></div>
+                        <div style="overflow:hidden; width:100%;">
+                            <div class="todo-text">${escapeHtml(t.text)}</div>
+                            <div class="tag-group">
+                                <span class="prio-tag ${pClass}">级:${pTxt}</span>
+                                ${t.date ? `<span class="date-tag">📆 ${t.date}前</span>` : ''}
+                                <span style="font-size:9px; color:var(--ac-bells); font-weight:bold;">+200袋 💰</span>
+                            </div>
+                        </div>
+                    </div>
+                    ${action}
+                `;
+                container.appendChild(li);
+            });
+        }
+
+        // --- 全自动万年历引擎 ---
+        function renderCalendarStructure() {
+            const grid = document.getElementById('cal-grid');
+            grid.innerHTML = '';
+
+            const currentYear = calContextDate.getFullYear();
+            const currentMonth = calContextDate.getMonth();
+
+            document.getElementById('cal-month-title').textContent = `${currentYear} 年 ${(currentMonth + 1).toString().padStart(2, '0')} 月`;
+
+            const labels = ['日','一','二','三','四','五','六'];
+            labels.forEach(l => grid.innerHTML += `<div class="cal-head">${l}</div>`);
+            
+            const firstDayInstance = new Date(currentYear, currentMonth, 1);
+            const startDayOfWeek = firstDayInstance.getDay(); 
+            const totalDaysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            for(let i = 0; i < startDayOfWeek; i++) {
+                grid.innerHTML += `<div class="cal-day empty"></div>`;
+            }
+
+            for(let d = 1; d <= totalDaysInMonth; d++) {
+                const dStr = `${currentYear}-${(currentMonth + 1).toString().padStart(2,'0')}-${d.toString().padStart(2,'0')}`;
+                const hasTask = todos.some(t => t.date === dStr && !t.deleted);
+                const isSel = selectedCalDate === dStr ? 'selected' : '';
+                
+                const dayDiv = document.createElement('div');
+                dayDiv.className = `cal-day ${hasTask ? 'has-task' : ''} ${isSel}`;
+                dayDiv.innerHTML = `<span>${d}</span>`;
+                
+                dayDiv.onclick = () => {
+                    selectedCalDate = selectedCalDate === dStr ? '' : dStr;
+                    renderCalendarStructure(); render();
+                };
+                grid.appendChild(dayDiv);
+            }
+        }
+
+        window.adjustMonth = function(offset) {
+            calContextDate.setMonth(calContextDate.getMonth() + offset);
+            selectedCalDate = ''; 
+            renderCalendarStructure(); render();
+        };
+
+        window.clearCalFilter = function() {
+            selectedCalDate = ''; renderCalendarStructure(); render();
+        };
+
+        // --- 摇钱树绘图系统 ---
+        const canvas = document.getElementById('tree-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function drawTree() {
+            ctx.clearRect(0,0,220,220);
+            let stage = 1; let title = "🟫 阶段 1：埋下树苗种子"; let desc = "总财富达到 600 铃钱时破土而出！";
+            
+            if(totalBells >= 600 && totalBells < 1400) { stage = 2; title = "🌱 阶段 2：破土的嫩芽"; desc = "它已经探出头来了（满1400升级）"; }
+            else if(totalBells >= 1400 && totalBells < 2400) { stage = 3; title = "🌿 阶段 3：成长的小树"; desc = "初具规模（满2400升级）"; }
+            else if(totalBells >= 2400 && totalBells < 3600) { stage = 4; title = "🌳 阶段 4：繁茂的大树"; desc = "开始准备酝酿金币袋（满3600升级）"; }
+            else if(totalBells >= 3600 && totalBells < 5000) { stage = 5; title = "🌸 阶段 5：黄金开花期"; desc = "即将挂果！（满5000大丰收）"; }
+            else if(totalBells >= 5000) { stage = 6; title = "💰 阶段 6：摇钱树大丰收！"; desc = "3大袋金币已经成熟，快去摇晃树干！"; }
+
+            document.getElementById('tree-title').textContent = title;
+            document.getElementById('tree-desc').textContent = desc;
+
+            const btn = document.getElementById('harvest-btn');
+            if(stage === 6) { btn.className = "harvest-btn ready"; btn.textContent = "👋 收获 5000 铃钱！"; } 
+            else { btn.className = "harvest-btn"; btn.textContent = `培育中 (${totalBells}/5000)`; }
+
+            ctx.save(); ctx.translate(110, 190);
+            ctx.fillStyle = '#dbd2bf'; ctx.beginPath(); ctx.ellipse(0, 0, 35, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+            if(stage === 1) { ctx.fillStyle = '#b0a48a'; ctx.beginPath(); ctx.arc(-2, -5, 3, 0, Math.PI*2); ctx.fill(); } 
+            else if(stage === 2) {
+                ctx.strokeStyle = '#a3967d'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0, -18); ctx.stroke();
+                ctx.fillStyle = '#97ad94'; ctx.beginPath(); ctx.ellipse(4, -15, 6, 3, Math.PI/4, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(-4, -15, 6, 3, -Math.PI/4, 0, Math.PI*2); ctx.fill();
+            }
+            else if(stage === 3) {
+                ctx.strokeStyle = '#998a70'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-35); ctx.stroke();
+                ctx.fillStyle = '#97ad94'; ctx.beginPath(); ctx.arc(0, -42, 18, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(-10, -36, 12, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(10, -36, 12, 0, Math.PI*2); ctx.fill();
+            }
+            else if(stage >= 4) {
+                ctx.strokeStyle = '#8c7d67'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-50); ctx.stroke();
+                ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0,-35); ctx.lineTo(-25,-60); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(25,-55); ctx.stroke();
+                ctx.fillStyle = '#8fa38c'; ctx.beginPath(); ctx.arc(0, -75, 32, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(-30, -65, 24, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(30, -60, 22, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#a3b8a0'; ctx.beginPath(); ctx.arc(-5, -80, 20, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(15, -70, 16, 0, Math.PI*2); ctx.fill();
+
+                if(stage === 5) {
+                    ctx.fillStyle = '#e6ccb2';
+                    [-25, 0, 25].forEach(x => { ctx.beginPath(); ctx.arc(x, -70 + (x%3)*5, 4, 0, Math.PI*2); ctx.fill(); });
+                }
+                if(stage === 6) { drawMoneyBag(-30, -50); drawMoneyBag(0, -85); drawMoneyBag(32, -45); }
+            }
+            ctx.restore();
+        }
+
+        function drawMoneyBag(x, y) {
+            ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#d4a373'; ctx.beginPath(); ctx.arc(0, 5, 11, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(0, -5, 7, 4, 0, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#cd9a95'; ctx.fillRect(-5, -3, 10, 2);
+            ctx.fillStyle = '#706356'; ctx.beginPath(); ctx.arc(0, 5, 3, 0, Math.PI*2); ctx.fill(); ctx.restore();
+        }
+
+        window.harvestMoneyTree = function() {
+            if(totalBells < 5000) return;
+            
+            // 收获时也来一次屏幕中心的高密度粒子爆散！
+            spawnLeafParticles(window.innerWidth / 2, window.innerHeight / 2);
+            
+            totalBells = 0; harvestCount += 1;
+            save(); render();
+            alert("✨ 哗啦啦！满额金币袋已经收获。摇钱树回到了破土发芽阶段。期待你的下一次大丰收！🍃");
+        }
+
+        function escapeHtml(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+        // 初始化运行
+        save();
+        render();
+    </script>
+</body>
+</html>
